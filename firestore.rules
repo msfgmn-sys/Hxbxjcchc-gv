@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'mohamedhossamm41@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isVerifiedAdminEmail()
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isApprovedDeveloper() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'developer'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.developerStatus == 'approved';
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && (val == '' || (val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUser(data) {
+      return data.uid is string && isValidId(data.uid)
+        && isValidString(data.name, 2, 80)
+        && isValidEmail(data.email)
+        && data.role in ['user', 'developer', 'admin']
+        && data.developerStatus in ['none', 'pending', 'approved', 'rejected']
+        && data.points is number && data.points >= 0 && data.points <= 1000000
+        && data.dailyStreak is number && data.dailyStreak >= 0 && data.dailyStreak <= 3650
+        && isValidDateKey(data.lastDailyClaimDate)
+        && data.ownedAppIds is list && data.ownedAppIds.size() <= 100
+        && (data.ownedAppIds.size() == 0 || data.ownedAppIds[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeveloperRequest(data) {
+      return data.uid is string && isValidId(data.uid)
+        && isValidString(data.name, 2, 80)
+        && isValidEmail(data.email)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidString(data.adminNote, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreApp(data) {
+      return data.id is string && isValidId(data.id)
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.shortDescription, 5, 160)
+        && isValidString(data.description, 10, 2000)
+        && data.category in ['games', 'tools', 'photo', 'music', 'social', 'education', 'productivity', 'entertainment']
+        && data.appType in ['app', 'game']
+        && data.developerId is string && isValidId(data.developerId)
+        && isValidString(data.developerName, 2, 80)
+        && isValidString(data.iconUrl, 0, 180000)
+        && isValidString(data.bannerUrl, 0, 180000)
+        && data.screenshots is list && data.screenshots.size() <= 4
+        && (data.screenshots.size() == 0 || (data.screenshots[0] is string && data.screenshots[0].size() <= 180000))
+        && isValidString(data.version, 1, 24)
+        && isValidString(data.size, 1, 24)
+        && isValidString(data.fileName, 0, 120)
+        && isValidString(data.downloadUrl, 0, 600)
+        && data.pricingType in ['free', 'points', 'paid']
+        && data.pointsCost is number && data.pointsCost >= 0 && data.pointsCost <= 50000
+        && data.priceAmount is number && data.priceAmount >= 0 && data.priceAmount <= 10000
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.featured is bool
+        && data.downloadsCount is number && data.downloadsCount >= 0 && data.downloadsCount <= 1000000000
+        && data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5
+        && data.ratingCount is number && data.ratingCount >= 0 && data.ratingCount <= 100000000
+        && isValidString(data.adminNote, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.appId is string && isValidId(data.appId)
+        && data.userId is string && isValidId(data.userId)
+        && isValidString(data.userName, 2, 80)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && isValidString(data.comment, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPointsEntry(data) {
+      return data.userId is string && isValidId(data.userId)
+        && data.type in ['welcome', 'daily', 'redeem', 'bonus']
+        && data.amount is number && data.amount >= -50000 && data.amount <= 1000
+        && isValidString(data.title, 2, 140)
+        && isValidString(data.appId, 0, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    // ---- /admins/{adminId} ----
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && incoming().keys().hasAll(['uid', 'email', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'createdAt'])
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && (isAdmin() || (isVerifiedAdminEmail() && adminId == request.auth.uid && incoming().email == request.auth.token.email));
+      allow update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // ---- /users/{userId} (PII Isolated to Owner & Admin) ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().keys().hasAll(['uid', 'name', 'email', 'role', 'developerStatus', 'points', 'dailyStreak', 'lastDailyClaimDate', 'ownedAppIds', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'name', 'email', 'role', 'developerStatus', 'points', 'dailyStreak', 'lastDailyClaimDate', 'ownedAppIds', 'createdAt', 'updatedAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().ownedAppIds.size() == 0
+        && (
+          (incoming().role == 'user' && incoming().developerStatus == 'none' && incoming().points == 50 && incoming().dailyStreak == 0 && incoming().lastDailyClaimDate == '')
+          || (incoming().role == 'developer' && incoming().developerStatus == 'pending' && incoming().points == 50 && incoming().dailyStreak == 0 && incoming().lastDailyClaimDate == '')
+          || (isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().developerStatus == 'approved' && incoming().points == 500)
+        );
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can manage role, developer approval status, and points
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'developerStatus', 'points', 'updatedAt']))
+          // Tier 2: Owner can update display name
+          || (isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']))
+          // Tier 2: Owner claiming daily reward (bounded increment up to +100, date must change)
+          || (isOwner(userId)
+              && incoming().lastDailyClaimDate != existing().lastDailyClaimDate
+              && incoming().points >= existing().points
+              && incoming().points <= existing().points + 100
+              && incoming().dailyStreak >= 1
+              && incoming().dailyStreak <= existing().dailyStreak + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['points', 'dailyStreak', 'lastDailyClaimDate', 'updatedAt']))
+          // Tier 2: Owner acquiring/installing an app (points can only stay same or decrease)
+          || (isOwner(userId)
+              && incoming().points <= existing().points
+              && incoming().ownedAppIds.size() >= existing().ownedAppIds.size()
+              && incoming().ownedAppIds.size() <= existing().ownedAppIds.size() + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['points', 'ownedAppIds', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---- /developerRequests/{requestId} ----
+    match /developerRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (isOwner(requestId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(requestId)
+        && isOwner(requestId)
+        && isValidDeveloperRequest(incoming())
+        && incoming().keys().hasAll(['uid', 'name', 'email', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'name', 'email', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() && isValidId(requestId)
+        && isValidDeveloperRequest(incoming())
+        && isAdmin()
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // ---- /apps/{appId} ----
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && (
+        existing().status == 'approved'
+        || (isSignedIn() && existing().developerId == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow list: if existing().status == 'approved'
+        || (isSignedIn() && existing().developerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isSignedIn() && isValidId(appId)
+        && isValidStoreApp(incoming())
+        && incoming().keys().hasAll(['id', 'name', 'shortDescription', 'description', 'category', 'appType', 'developerId', 'developerName', 'iconUrl', 'bannerUrl', 'screenshots', 'version', 'size', 'fileName', 'downloadUrl', 'pricingType', 'pointsCost', 'priceAmount', 'status', 'featured', 'downloadsCount', 'ratingAvg', 'ratingCount', 'adminNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'name', 'shortDescription', 'description', 'category', 'appType', 'developerId', 'developerName', 'iconUrl', 'bannerUrl', 'screenshots', 'version', 'size', 'fileName', 'downloadUrl', 'pricingType', 'pointsCost', 'priceAmount', 'status', 'featured', 'downloadsCount', 'ratingAvg', 'ratingCount', 'adminNote', 'createdAt', 'updatedAt'])
+        && incoming().id == appId
+        && incoming().developerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isApprovedDeveloper()
+            && incoming().status == 'pending'
+            && incoming().featured == false
+            && incoming().downloadsCount == 0
+            && incoming().ratingAvg == 0
+            && incoming().ratingCount == 0
+            && incoming().adminNote == ''
+          )
+        );
+
+      allow update: if isSignedIn() && isValidId(appId)
+        && isValidStoreApp(incoming())
+        && incoming().id == existing().id
+        && incoming().developerId == existing().developerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can approve, reject, feature, edit any non-immutable field
+          isAdmin()
+          // Tier 2: Approved developer editing their own app (resets status to pending unless already pending)
+          || (isOwner(existing().developerId)
+              && isApprovedDeveloper()
+              && existing().status != 'rejected'
+              && incoming().status == 'pending'
+              && incoming().featured == existing().featured
+              && incoming().downloadsCount == existing().downloadsCount
+              && incoming().ratingAvg == existing().ratingAvg
+              && incoming().ratingCount == existing().ratingCount
+              && incoming().adminNote == existing().adminNote
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortDescription', 'description', 'category', 'appType', 'iconUrl', 'bannerUrl', 'screenshots', 'version', 'size', 'fileName', 'downloadUrl', 'pricingType', 'pointsCost', 'priceAmount', 'status', 'updatedAt']))
+          // Tier 2: Signed-in user incrementing downloads counter by exactly +1 on an approved app
+          || (existing().status == 'approved'
+              && incoming().downloadsCount == existing().downloadsCount + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(appId) && (isAdmin() || isOwner(existing().developerId));
+
+      // ---- /apps/{appId}/reviews/{reviewId} ----
+      match /reviews/{reviewId} {
+        allow get: if isValidId(appId) && isValidId(reviewId)
+          && get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved';
+
+        allow list: if get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved';
+
+        allow create: if isSignedIn() && isValidId(appId) && isValidId(reviewId)
+          && reviewId == request.auth.uid
+          && isValidReview(incoming())
+          && incoming().keys().hasAll(['appId', 'userId', 'userName', 'rating', 'comment', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['appId', 'userId', 'userName', 'rating', 'comment', 'createdAt', 'updatedAt'])
+          && incoming().appId == appId
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/apps/$(appId))
+          && get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved';
+
+        allow update: if isSignedIn() && isValidId(appId) && isValidId(reviewId)
+          && isValidReview(incoming())
+          && isOwner(reviewId)
+          && incoming().appId == existing().appId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['userName', 'rating', 'comment', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(appId) && isValidId(reviewId)
+          && (isOwner(reviewId) || isAdmin());
+      }
+    }
+
+    // ---- /pointsLedger/{entryId} ----
+    match /pointsLedger/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(entryId)
+        && isValidPointsEntry(incoming())
+        && incoming().keys().hasAll(['userId', 'type', 'amount', 'title', 'appId', 'createdAt'])
+        && incoming().keys().hasOnly(['userId', 'type', 'amount', 'title', 'appId', 'createdAt'])
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if isAdmin() && isValidId(entryId);
+    }
+  }
+}

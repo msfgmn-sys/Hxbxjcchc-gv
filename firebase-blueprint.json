@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile containing role, developer approval status, points balance, and owned app IDs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "developer", "admin"]
+        },
+        "developerStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "approved", "rejected"]
+        },
+        "points": {
+          "type": "number"
+        },
+        "dailyStreak": {
+          "type": "number"
+        },
+        "lastDailyClaimDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "ownedAppIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "developerStatus", "points", "dailyStreak", "lastDailyClaimDate", "ownedAppIds", "createdAt", "updatedAt"]
+    },
+    "DeveloperRequest": {
+      "title": "DeveloperRequest",
+      "description": "Request submitted by a developer account awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "StoreApp": {
+      "title": "StoreApp",
+      "description": "App or game submitted by an approved developer and listed in the store once approved by admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["games", "tools", "photo", "music", "social", "education", "productivity", "entertainment"]
+        },
+        "appType": {
+          "type": "string",
+          "enum": ["app", "game"]
+        },
+        "developerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "developerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "screenshots": {
+          "type": "array"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "size": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "pricingType": {
+          "type": "string",
+          "enum": ["free", "points", "paid"]
+        },
+        "pointsCost": {
+          "type": "number"
+        },
+        "priceAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "downloadsCount": {
+          "type": "number"
+        },
+        "ratingAvg": {
+          "type": "number"
+        },
+        "ratingCount": {
+          "type": "number"
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "shortDescription", "description", "category", "appType", "developerId", "developerName", "iconUrl", "bannerUrl", "screenshots", "version", "size", "fileName", "downloadUrl", "pricingType", "pointsCost", "priceAmount", "status", "featured", "downloadsCount", "ratingAvg", "ratingCount", "adminNote", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User rating and written review for an approved store app.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "userId", "userName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "PointsEntry": {
+      "title": "PointsEntry",
+      "description": "Points transaction record for a user account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["welcome", "daily", "redeem", "bonus"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "appId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "type", "amount", "title", "appId", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Marker document granting admin access for a verified administrator UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profiles with points balance, role, and developer status."
+    },
+    "/developerRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DeveloperRequest" },
+      "description": "Developer approval queue reviewed by administration."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/StoreApp" },
+      "description": "Store applications and games catalog plus pending developer submissions."
+    },
+    "/apps/{appId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "User reviews and star ratings for store applications."
+    },
+    "/pointsLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/PointsEntry" },
+      "description": "Private user points history ledger."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Verified administrator UID registry."
+    }
+  }
+}

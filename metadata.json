@@ -1,0 +1,6 @@
+{
+  "name": "أب بلاي - متجر التطبيقات والألعاب",
+  "description": "متجر تطبيقات وألعاب متكامل مع نظام النقاط والمكافآت اليومية ولوحة مطورين وإدارة للمراجعة والنشر.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
